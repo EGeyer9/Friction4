@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Inclined Plane with Friction</title>
+<style>
+  body { font-family: Arial, sans-serif; text-align: center; }
+  canvas { border: 1px solid black; margin-top: 10px; }
+  .controls { margin: 10px; }
+</style>
+</head>
+<body>
+<h2>Block on an Inclined Plane with Friction</h2>
+<div class="controls">
+  Friction Coefficient μ: 
+  <input type="number" id="muInput" step="0.1" value="0.6">
+  <button id="toggleFriction">Friction: ON</button>
+  <button id="toggleFBD">Show FBD: ON</button>
+  <button id="resetBtn">Reset</button>
+</div>
+<canvas id="canvas" width="600" height="400"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let mu = 0.6;
+let frictionOn = true;
+let fbdOn = true;
+
+// physical constants
+const g = 9.8;
+const mass = 10;         // kg
+const theta = 30 * Math.PI/180;  // incline angle (30°)
+const boxSize = 40;
+
+// state
+let pos = 100;  // distance along ramp
+let vel = 0;
+
+function resetSim() {
+  pos = 100;
+  vel = 0;
+  frictionOn = true;
+  fbdOn = true;
+  document.getElementById("toggleFriction").innerText = "Friction: ON";
+  document.getElementById("toggleFBD").innerText = "Show FBD: ON";
+}
+resetSim();
+
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // draw ramp (filled polygon)
+  const rampBaseX = 100, rampBaseY = 300;
+  const rampLength = 300;
+  const rampHeight = Math.tan(theta) * rampLength;
+  ctx.fillStyle = "#ddd";
+  ctx.beginPath();
+  ctx.moveTo(rampBaseX, rampBaseY);
+  ctx.lineTo(rampBaseX+rampLength, rampBaseY);
+  ctx.lineTo(rampBaseX+rampLength, rampBaseY - rampHeight);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // block position in x,y
+  const x = rampBaseX + pos * Math.cos(theta);
+  const y = rampBaseY - pos * Math.sin(theta);
+
+  // draw block rotated to ramp
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(-theta);
+  ctx.fillStyle = "blue";
+  ctx.fillRect(-boxSize/2,-boxSize/2, boxSize, boxSize);
+  ctx.restore();
+
+  // draw FBD arrows if enabled
+  if (fbdOn) {
+    drawArrow(x,y, 0, mass*g*0.1, "red","mg");                 // gravity down
+    drawArrow(x,y, -Math.sin(theta)*mass*g*0.1,
+                    -Math.cos(theta)*mass*g*0.1, "green","N"); // normal
+    if (frictionOn) {
+      let frictionMag = Math.min(mu*mass*g*Math.cos(theta),
+                                 mass*g*Math.sin(theta));
+      drawArrow(x,y, Math.cos(theta)*frictionMag*0.1,
+                      -Math.sin(theta)*frictionMag*0.1, "orange","Ff");
+    }
+  }
+
+  // show text info
+  ctx.fillStyle="black";
+  ctx.fillText("Mass = "+mass+" kg", 450, 30);
+  ctx.fillText("Angle = "+(theta*180/Math.PI).toFixed(1)+"°", 450, 50);
+}
+
+function drawArrow(x,y,dx,dy,color,label){
+  ctx.beginPath();
+  ctx.moveTo(x,y);
+  ctx.lineTo(x+dx,y+dy);
+  ctx.strokeStyle=color;
+  ctx.lineWidth=2;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x+dx,y+dy);
+  ctx.lineTo(x+dx-5, y+dy-5);
+  ctx.lineTo(x+dx+5, y+dy-5);
+  ctx.fillStyle=color;
+  ctx.fill();
+  ctx.fillStyle=color;
+  ctx.fillText(label,x+dx+5,y+dy+5);
+}
+
+function update(dt){
+  let F_down = mass*g*Math.sin(theta);
+  let F_friction_max = mu*mass*g*Math.cos(theta);
+  let accel = 0;
+
+  if (frictionOn) {
+    if (Math.abs(F_down) <= F_friction_max && vel===0) {
+      accel = 0; // stays at rest
+    } else {
+      accel = (F_down - F_friction_max)/mass;
+    }
+  } else {
+    accel = F_down/mass;
+  }
+
+  vel += accel*dt;
+  pos += vel*dt;
+
+  // stop block from leaving ramp
+  if (pos<100) {pos=100; vel=0;}
+  if (pos>300) {pos=300; vel=0;}
+}
+
+let last=null;
+function loop(timestamp){
+  if (!last) last=timestamp;
+  let dt=(timestamp-last)/1000;
+  last=timestamp;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// controls
+document.getElementById("muInput").addEventListener("input",e=>{
+  mu=parseFloat(e.target.value)||0;
+});
+document.getElementById("toggleFriction").addEventListener("click",()=>{
+  frictionOn=!frictionOn;
+  document.getElementById("toggleFriction").innerText="Friction: "+(frictionOn?"ON":"OFF");
+});
+document.getElementById("toggleFBD").addEventListener("click",()=>{
+  fbdOn=!fbdOn;
+  document.getElementById("toggleFBD").innerText="Show FBD: "+(fbdOn?"ON":"OFF");
+});
+document.getElementById("resetBtn").addEventListener("click",resetSim);
+</script>
+</body>
+</html>
